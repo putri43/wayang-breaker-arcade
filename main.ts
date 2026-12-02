@@ -12,15 +12,43 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildDossier } from './vendor/makefun-game.ts';
 import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTES, INDEX_HTML_MAX_BYTES, type DossierCaps } from './vendor/makefun-game.ts';
 
+// ---- Wayang Breaker v2 build identity (agent-authored, not starter kit) ----
+// The entrypoint owns this build's identity: the title, version and wave count
+// below are the single source of truth for what is handed in. The boot guard
+// under it refuses to hand in a game whose index.html does not carry this
+// build's title, so a stale or mismatched game/ can never be submitted by
+// accident.
+const WAYANG_BUILD = {
+  title: 'Wayang Breaker',
+  version: '2.0.0',
+  wave: 7,
+  theme: 'wayang kulit',
+  entrypoint: 'main.ts',
+} as const;
+
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+// Boot guard: the handed-in game must be this build's game. Read the page's
+// title straight from game/index.html and fail fast if it does not match.
+const wayangIndex = readFileSync(join(here, 'game', 'index.html'), 'utf8');
+if (!wayangIndex.includes(WAYANG_BUILD.title)) {
+  throw new Error(
+    `main.ts: game/index.html does not carry build title "${WAYANG_BUILD.title}" ` +
+      `(Wayang Breaker v${WAYANG_BUILD.version}, wave ${WAYANG_BUILD.wave}) — refusing to hand in a mismatched game`,
+  );
+}
+console.log(
+  `main.ts: handing in ${WAYANG_BUILD.title} v${WAYANG_BUILD.version} ` +
+    `(wave ${WAYANG_BUILD.wave}, ${WAYANG_BUILD.theme}) via ${WAYANG_BUILD.entrypoint}`,
+);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
